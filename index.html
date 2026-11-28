@@ -117,7 +117,9 @@ dialog::backdrop{background:rgba(63,56,56,.45)}
 .flap{position:absolute;left:0;right:0;top:0;height:120px;background:var(--rose);clip-path:polygon(0 100%,50% 0,100% 100%);opacity:.85}
 .hx{position:absolute;right:0;top:0;z-index:3;width:40px;height:40px;border-radius:50%;border:0;background:rgba(63,56,56,.55);color:var(--white);font-size:1.5rem;line-height:1}
 #hi :focus:not(:focus-visible){outline:none}
-@media (prefers-reduced-motion:no-preference){#hi[open] .letter{animation:rise .6s ease-out both}@keyframes rise{from{transform:translateY(40px);opacity:0}}}
+.env{perspective:700px}
+.flap{transform-origin:50% 100%}
+@media (prefers-reduced-motion:no-preference){#hi[open] .flap{animation:flapOpen .7s cubic-bezier(.5,0,.3,1) .25s both}#hi[open] .letter{animation:letterOut .8s cubic-bezier(.2,.8,.3,1) .85s both}#hi[open] .pocket{animation:pocketIn .45s ease-out both}@keyframes flapOpen{from{transform:rotateX(180deg);z-index:3;opacity:1}50%{z-index:3}to{transform:rotateX(0);z-index:0;opacity:.85}}@keyframes letterOut{from{transform:translateY(130px);opacity:0}25%{opacity:1}to{transform:translateY(0);opacity:1}}@keyframes pocketIn{from{transform:translateY(24px);opacity:0}}}
 </style>
 </head>
 <body>
@@ -265,15 +267,15 @@ $("#qMinus").addEventListener("click", () => { qty = Math.max(1, qty - 1); waLin
 $("#qPlus").addEventListener("click", () => { qty = Math.min(20, qty + 1); waLink(); });
 $("#gal").addEventListener("scroll", () => { const g = $("#gal"), i = Math.round(g.scrollLeft / g.clientWidth); [...$("#dots").children].forEach((d,k) => d.classList.toggle("on", k === i)); }, {passive:true});
 
-// приветствие один раз
-const closeHi = () => { $("#hi").close(); try { localStorage.setItem("ub-hi", "1"); } catch(_) {} };
+// приветствие: при каждом новом заходе, пока скидка не получена
+const closeHi = () => { $("#hi").close(); try { sessionStorage.setItem("ub-hi", "1"); } catch(_) {} };
 const getPromo = () => { promo = true; try { localStorage.setItem("ub-promo", "1"); } catch(_) {} };
 $("#hiX").addEventListener("click", closeHi);
 $("#hiGo").addEventListener("click", () => { getPromo(); closeHi(); });
 $("#dPromo").addEventListener("click", () => { getPromo(); waLink(); });
 $("#hi").addEventListener("cancel", closeHi);
-let seen = false; try { seen = localStorage.getItem("ub-hi") === "1"; } catch(_) {}
-if (!seen) setTimeout(() => { if (!$("#dlg").open) $("#hi").showModal(); }, 1200);
+let seen = false; try { seen = sessionStorage.getItem("ub-hi") === "1"; } catch(_) {}
+if (!seen && !promo) setTimeout(() => { if (!$("#dlg").open) $("#hi").showModal(); }, 1200);
 
 drawChips(); drawGrid();
 })();
