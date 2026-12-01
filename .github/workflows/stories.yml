@@ -58,6 +58,8 @@ jobs:
       - name: Опубликовать
         env:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_USERNAME: uige.barakat
         working-directory: stories/tool
         run: |
           if [ -n "${{ github.event.inputs.only }}" ]; then node post.cjs --only "${{ github.event.inputs.only }}"; else node post.cjs; fi
@@ -66,6 +68,8 @@ jobs:
         if: github.event.schedule == '40 3 * * *'
         env:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_USERNAME: uige.barakat
         working-directory: stories/tool
         run: |
           if [ "$(TZ=Asia/Almaty date +%u)" = 7 ]; then node post.cjs --refresh; fi

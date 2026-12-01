@@ -34,6 +34,7 @@ async function ig(method, p, params = {}) {
 }
 
 async function me() {
+  if (process.env.IG_USER_ID) return { id: process.env.IG_USER_ID, username: process.env.IG_USERNAME || process.env.IG_USER_ID };
   if (!FB) {
     const j = await ig('GET', '/me', { fields: 'user_id,username' });
     return { id: j.user_id || j.id, username: j.username };
@@ -44,6 +45,18 @@ async function me() {
   if (!acc) {
     const pg = await ig('GET', '/me', { fields: 'instagram_business_account{id,username}' }).catch(() => ({}));
     acc = pg.instagram_business_account;
+  }
+  if (!acc) {
+    // Ключ системного пользователя (Unified login): ищем Instagram через бизнес-портфолио
+    const biz = await ig('GET', '/me/businesses', { fields: 'id,name' }).catch(() => ({ data: [] }));
+    for (const bz of biz.data || []) {
+      for (const edge of ['owned_instagram_accounts', 'instagram_accounts']) {
+        const r = await ig('GET', `/${bz.id}/${edge}`, { fields: 'id,username' }).catch(() => ({ data: [] }));
+        const hit = (r.data || []).find(x => !process.env.IG_USERNAME || x.username === process.env.IG_USERNAME) || (r.data || [])[0];
+        if (hit) { acc = hit; break; }
+      }
+      if (acc) break;
+    }
   }
   if (!acc) throw new Error('К этому ключу не привязан Instagram-аккаунт (нужна страница Facebook, связанная с @uige.barakat).');
   return { id: acc.id, username: acc.username };
