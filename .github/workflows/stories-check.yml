@@ -1,0 +1,21 @@
+name: Проверка ключа Instagram
+on:
+  push:
+    branches: [claude/auto-stories-posting-r0rkms]
+    paths: ['.github/workflows/stories-check.yml', 'stories/tool/post.cjs']
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+      - name: Проверить ключ
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_USERNAME: uige.barakat
+        working-directory: stories/tool
+        run: |
+          echo "Тип ключа: $(echo "$IG_TOKEN" | cut -c1-4)… длина ${#IG_TOKEN}"
+          node post.cjs --check
