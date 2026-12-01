@@ -67,6 +67,7 @@ function cozy(item, p) {
 }
 
 // 2. Товар дня: фото во весь экран, снизу название, цена, наличие, призыв
+let GIFT_BADGE = null;
 function product(p) {
   const sizes = sizeLines(p.size).filter(s => !/^\d-спальный$/i.test(s)).slice(0, 3).join(' · ');
   return page(`${bg(p.photos[0])}<div class="dim"></div>
@@ -75,7 +76,8 @@ function product(p) {
       <span class="lab">${esc(cleanName(p.name))}</span>
       <span class="lab dark">${price(p.price)}</span>
       ${sizes ? `<div class="note" style="font-size:28px;margin-top:18px;padding:10px 22px">${esc(sizes)}</div>` : ''}
-      <div style="margin-top:22px"><span class="pill" style="background:${p.pre ? '#F2D4D2;color:#3a2a2a' : '#CFE3E1;color:#203836'}">${p.pre ? 'под заказ' : 'в наличии · Астана'}</span></div>
+      ${GIFT_BADGE ? `<div style="margin-top:22px"><span class="pill" style="background:#fff;color:#141414">${esc(GIFT_BADGE)}</span></div>` : ''}
+      <div style="margin-top:14px"><span class="pill" style="background:${p.pre ? '#F2D4D2;color:#3a2a2a' : '#CFE3E1;color:#203836'}">${p.pre ? 'под заказ' : 'в наличии · Астана'}</span></div>
       <div class="note">напишите «хочу» в ответ —<br>пришлю видео и все детали</div>
     </div>${handle()}`);
 }
@@ -130,7 +132,12 @@ async function main() {
   const tipPic = pick(rest.filter(p => ![decor.id, infoPic.id].includes(p.id)), day * 7 + 2);
   const cz = pick(cozyPool, day);
   const tp = pick(content.tips, day);
-  const inf = pick(content.info, day);
+  // Сезонные акции (every_other_day) показываем через день, остальное — по кругу
+  const infoPool = content.info.filter(x => !x.season || x.season.includes(month));
+  const promoPool = infoPool.filter(x => x.every_other_day);
+  const restPool = infoPool.filter(x => !x.every_other_day);
+  const inf = promoPool.length && day % 2 === 0 ? pick(promoPool, day / 2) : pick(restPool.length ? restPool : infoPool, Math.floor(day / 2));
+  GIFT_BADGE = content.gift_badge && content.gift_badge.season.includes(month) ? content.gift_badge.text : null;
 
   const plan = [];
   const pages = [];
