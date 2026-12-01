@@ -2,7 +2,7 @@
 const T = process.env.IG_TOKEN || '';
 const hosts = ['https://graph.facebook.com/v21.0', 'https://graph.instagram.com/v21.0'];
 const paths = [
-  '/me?fields=id,name,username,user_id',
+  '/me?fields=id,name',
   '/me/accounts?fields=id,name,instagram_business_account{id,username},connected_instagram_account{id,username}',
   '/me/businesses?fields=id,name',
   '/me/instagram_accounts?fields=id,username',
@@ -11,6 +11,12 @@ const paths = [
 ];
 (async () => {
   console.log('prefix', T.slice(0, 4), 'len', T.length);
+  const dbg = await fetch(`${hosts[0]}/debug_token?input_token=${encodeURIComponent(T)}&access_token=${encodeURIComponent(T)}`).then(r => r.json()).catch(e => ({ e: String(e) }));
+  const d = dbg.data || dbg; delete d.app_id; console.log('DEBUG', JSON.stringify({ type: d.type, expires_at: d.expires_at, granular_scopes: d.granular_scopes, profile_id: d.profile_id, error: dbg.error }));
+  for (const sc of (d.granular_scopes || [])) for (const id of (sc.target_ids || [])) {
+    const r = await fetch(`${hosts[0]}/${id}?fields=id,username,name&access_token=${encodeURIComponent(T)}`).then(r => r.text());
+    console.log('TARGET', sc.scope, id, r.slice(0, 300));
+  }
   for (const h of hosts) for (const p of paths) {
     const u = h + p + (p.includes('?') ? '&' : '?') + 'access_token=' + encodeURIComponent(T);
     const r = await fetch(u).then(r => r.text()).catch(e => String(e));
