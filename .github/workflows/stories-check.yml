@@ -1,22 +1,20 @@
-name: Проверка ключа Instagram
+name: Тестовая сторис
 on:
   push:
     branches: [claude/auto-stories-posting-r0rkms]
-    paths: ['.github/workflows/stories-check.yml', 'stories/tool/*.cjs']
+    paths: ['.github/workflows/stories-check.yml']
 jobs:
-  check:
+  test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: '20' }
-      - name: Проверить ключ
+      - name: Выложить одну сторис (№5 сегодняшнего дня)
         env:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
           IG_USER_ID: "17841433698681788"
           IG_USERNAME: uige.barakat
+          STORIES_BASE: https://raw.githubusercontent.com/uigebarakat/uigebarakat.github.io/claude/auto-stories-posting-r0rkms/stories
         working-directory: stories/tool
-        run: |
-          echo "Тип ключа: $(echo "$IG_TOKEN" | cut -c1-4)… длина ${#IG_TOKEN}"
-          node diag.cjs || true
-          node post.cjs --check
+        run: node post.cjs --only 5

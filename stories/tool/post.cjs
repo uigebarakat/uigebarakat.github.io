@@ -63,7 +63,7 @@ async function me() {
 }
 
 async function publicUrl(file) {
-  for (const base of [SITE, RAW]) {
+  for (const base of process.env.STORIES_BASE ? [process.env.STORIES_BASE] : [SITE, RAW]) {
     const url = `${base}/${date}/${file}`;
     for (let i = 0; i < 10; i++) {
       const r = await fetch(url, { method: 'HEAD' }).catch(() => null);
