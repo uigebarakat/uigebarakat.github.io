@@ -86,11 +86,41 @@ async function postStory(user, file) {
   return ig('POST', `/${user.id}/media_publish`, { creation_id: c.id });
 }
 
+// Статистика сторис: Instagram отдаёт её только пока сторис живёт (24 ч), поэтому собираем каждое утро
+// за вчера и сохраняем в stories/stats/<дата>.json — по этим цифрам потом выбираем, что работает.
+async function insights(user) {
+  const metrics = ['reach', 'views', 'replies', 'shares', 'total_interactions', 'navigation'];
+  for (const back of [1, 0]) {
+    const d = new Date(astana.getTime() - back * 864e5).toISOString().slice(0, 10);
+    const pf = path.join(ROOT, d, 'posted.json');
+    if (!fs.existsSync(pf)) continue;
+    const out = [];
+    for (const s of JSON.parse(fs.readFileSync(pf, 'utf8')).filter(x => typeof x === 'object' && x.id)) {
+      const row = { ...s };
+      for (const m of metrics) {
+        const extra = m === 'navigation' ? { breakdown: 'story_navigation_action_type' } : {};
+        const j = await ig('GET', `/${s.id}/insights`, { metric: m, ...extra }).catch(e => ({ err: e.message.slice(0, 120) }));
+        const v = j.data && j.data[0];
+        if (v) row[m] = v.total_value ? (v.total_value.breakdowns ? Object.fromEntries((v.total_value.breakdowns[0].results || []).map(r => [r.dimension_values[0], r.value])) : v.total_value.value) : (v.values && v.values[0] && v.values[0].value);
+      }
+      out.push(row);
+    }
+    if (!out.length) continue;
+    fs.mkdirSync(path.join(ROOT, 'stats'), { recursive: true });
+    const f = path.join(ROOT, 'stats', d + '.json');
+    const old = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : [];
+    const merged = out.map(r => ({ ...(old.find(o => o.id === r.id) || {}), ...Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined)) }));
+    fs.writeFileSync(f, JSON.stringify(merged, null, 1));
+    merged.forEach(r => console.log(`${d} ${r.time} охват ${r.reach ?? '—'} · ответы ${r.replies ?? '—'} · ${r.about}`));
+  }
+}
+
 async function main() {
   if (!TOKEN) throw new Error('Нет IG_TOKEN. Добавьте токен в GitHub → Settings → Secrets and variables → Actions → IG_TOKEN.');
   const user = await me();
   console.log(`Instagram: @${user.username}`);
   if (args.includes('--check')) return;
+  if (args.includes('--insights')) return insights(user);
   if (args.includes('--refresh')) {
     if (FB) { console.log('Ключ Facebook: продление не требуется или делается вручную.'); return; }
     const j = await ig('GET', 'https://graph.instagram.com/refresh_access_token', { grant_type: 'ig_refresh_token' });
@@ -104,18 +134,19 @@ async function main() {
   const plan = JSON.parse(fs.readFileSync(path.join(dir, 'plan.json'), 'utf8'));
   const doneFile = path.join(dir, 'posted.json');
   const done = fs.existsSync(doneFile) ? JSON.parse(fs.readFileSync(doneFile, 'utf8')) : [];
+  const isDone = n => done.some(d => (typeof d === 'number' ? d : d.n) === n);
   const onlyIdx = args.indexOf('--only');
   const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
 
   const due = onlyIdx >= 0
     ? plan.stories.filter(s => s.n === Number(args[onlyIdx + 1]))
-    : plan.stories.filter(s => !done.includes(s.n) && toMin(s.time) <= nowMin + 10 && nowMin - toMin(s.time) <= 150);
+    : plan.stories.filter(s => !isDone(s.n) && toMin(s.time) <= nowMin + 10 && nowMin - toMin(s.time) <= 150);
 
   if (!due.length) { console.log('Сейчас выкладывать нечего.'); return; }
   for (const s of due) {
     const r = await postStory(user, s.file);
     console.log(`✓ ${s.time} ${s.about} (id ${r.id})`);
-    if (!done.includes(s.n)) done.push(s.n);
+    if (!isDone(s.n)) done.push({ n: s.n, id: r.id, kind: s.kind, about: s.about, time: s.time });
     fs.writeFileSync(doneFile, JSON.stringify(done));
   }
 }

@@ -55,6 +55,16 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           git add -A . && git commit -qm "Сторис на ${{ steps.d.outputs.date }}" && git push
 
+      - name: Собрать статистику вчерашних сторис
+        if: github.event.schedule == '40 3 * * *' || github.event.schedule == '57 15 * * *'
+        continue-on-error: true
+        env:
+          IG_TOKEN: ${{ secrets.IG_TOKEN }}
+          IG_USER_ID: "17841433698681788"
+          IG_USERNAME: uige.barakat
+        working-directory: stories/tool
+        run: node post.cjs --insights
+
       - name: Опубликовать
         env:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
@@ -79,5 +89,5 @@ jobs:
         run: |
           git config user.name "uige-stories-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add stories/*/posted.json 2>/dev/null || true
-          git diff --cached --quiet || (git commit -qm "Сторис выложены" && git pull --rebase -q && git push)
+          git add stories/*/posted.json stories/stats 2>/dev/null || true
+          git diff --cached --quiet || (git commit -qm "Сторис: выложены / статистика" && git pull --rebase -q && git push)
