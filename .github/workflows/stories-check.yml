@@ -13,7 +13,7 @@ jobs:
       - name: Проверить ключ
         env:
           IG_TOKEN: ${{ secrets.IG_TOKEN }}
-          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          IG_USER_ID: "17841433698681788"
           IG_USERNAME: uige.barakat
         working-directory: stories/tool
         run: |
