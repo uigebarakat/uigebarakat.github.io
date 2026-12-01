@@ -35,138 +35,82 @@ const price = n => n.toLocaleString('ru-RU').replace(/ /g, ' ') + ' ₸';
 const photo = id => 'file://' + path.join(CATALOG, 'photos', id + '.jpg');
 const sizeLines = s => s ? s.split(' · ') : [];
 
+// Стиль «как у живых сторис»: фото во весь экран + белые плашки текста, как в самом Instagram.
 const css = `
 @import url("file://${path.join(HERE, 'fonts/fonts.css')}");
-:root{--blush:#F7E9E7;--rose:#EDC4C4;--rose-deep:#B98587;--sage:#B4CDCB;--sage-deep:#5B7F7C;--cocoa:#3F3838;--muted:#7D7272;--white:#FFFCFB;--line:#EAD9D7;}
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{width:1080px;height:1920px;overflow:hidden}
-body{background:var(--blush);color:var(--cocoa);font-family:Manrope,sans-serif;position:relative}
-.serif{font-family:"Cormorant Garamond",serif;font-weight:600;line-height:1.02;letter-spacing:-.01em}
-.script{font-family:"Marck Script",cursive;color:var(--rose-deep)}
-.mono{font-family:"IBM Plex Mono",monospace;letter-spacing:.08em;text-transform:uppercase}
-.brand{position:absolute;left:0;right:0;bottom:150px;text-align:center;font-size:30px;color:var(--muted)}
-.brand b{font-family:"Marck Script",cursive;font-weight:400;font-size:46px;color:var(--rose-deep);display:block;margin-bottom:4px;text-transform:none;letter-spacing:0}
-.frame{position:absolute;inset:48px;border:2px solid var(--line);border-radius:44px;pointer-events:none}
-.chip{display:inline-block;padding:14px 30px;border-radius:999px;font-size:28px}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#222}
+body{font-family:Manrope,sans-serif;position:relative;color:#1b1b1b}
+.bg{position:absolute;inset:0;background:center/cover no-repeat}
+.dim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.18) 0%,rgba(0,0,0,0) 28%,rgba(0,0,0,0) 55%,rgba(0,0,0,.45) 100%)}
+.stack{position:absolute;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:0;text-align:center}
+.lab{display:inline-block;background:#fff;color:#141414;font-weight:800;font-size:64px;line-height:1.08;padding:14px 30px 16px;border-radius:22px;margin-top:-6px;letter-spacing:-.01em;max-width:960px}
+.lab.dark{background:#141414;color:#fff}
+.lab.rose{background:#F2D4D2;color:#3a2a2a}
+.lab.sm{font-size:44px;font-weight:700;padding:12px 26px 14px;border-radius:18px}
+.note{display:inline-block;max-width:880px;margin-top:26px;font-weight:600;font-size:36px;line-height:1.35;color:#fff;background:rgba(18,18,18,.66);padding:16px 28px 18px;border-radius:20px}
+.handle{position:absolute;left:50%;transform:translateX(-50%);bottom:120px;white-space:nowrap;color:#fff;font-weight:700;font-size:28px;letter-spacing:.02em;background:rgba(18,18,18,.5);padding:10px 24px;border-radius:999px}
+.pill{display:inline-block;padding:12px 26px;border-radius:999px;font-weight:700;font-size:32px}
 `;
-
 function page(body, extra = '') {
   return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><style>${css}${extra}</style></head><body>${body}</body></html>`;
 }
+const labs = (lines, cls = '') => lines.map(l => `<span class="lab ${cls}">${esc(l)}</span>`).join('');
+const bg = id => `<div class="bg" style="background-image:url('${photo(id)}')"></div>`;
+const handle = (t = '@uige.barakat') => `<div class="handle">${esc(t)}</div>`;
 
-const brand = (label = 'каталог — ссылка в шапке профиля') =>
-  `<div class="brand mono"><b>Uige Barakat</b>${esc(label)}</div>`;
-
-// 1. Уют: фото во весь экран + мягкий текст
+// 1. Уют / хук: фото + фраза плашками сверху
 function cozy(item, p) {
-  return page(`
-    <div class="bg"></div><div class="shade"></div>
-    <div class="box">
-      <div class="script k">для уюта</div>
-      <h1 class="serif">${esc(item.title)}</h1>
-      <p>${esc(item.text)}</p>
-    </div>
-    <div class="brand mono light"><b>Uige Barakat</b>@uige.barakat</div>`, `
-    .bg{position:absolute;inset:0;background:url("${photo(p.photos[1] || p.photos[0])}") center/cover}
-    .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(63,56,56,0) 30%,rgba(63,56,56,.55) 58%,rgba(63,56,56,.86) 100%)}
-    .box{position:absolute;left:90px;right:90px;bottom:330px;color:var(--white)}
-    .k{font-size:64px;color:var(--rose);margin-bottom:10px}
-    h1{font-size:100px;margin-bottom:34px}
-    p{font-size:40px;line-height:1.45;opacity:.95}
-    .light{color:rgba(255,252,251,.8)} .light b{color:var(--rose)}`);
+  return page(`${bg(p.photos[1] || p.photos[0])}<div class="dim"></div>
+    <div class="stack" style="top:300px">${labs(item.lines)}
+    ${item.note ? `<div class="note">${esc(item.note)}</div>` : ''}</div>${handle()}`);
 }
 
-// 2. Товар дня
+// 2. Товар дня: фото во весь экран, снизу название, цена, наличие, призыв
 function product(p) {
-  const pre = p.pre;
-  return page(`
-    <div class="ph"></div>
-    <div class="card">
-      <div class="script k">${p.cat === 'Покрывало' ? 'покрывало дня' : 'комплект дня'}</div>
-      <h1 class="serif">${esc(cleanName(p.name))}</h1>
-      <div class="sz mono">${sizeLines(p.size).map(esc).join('<br>')}</div>
-      <div class="row">
-        <div class="pr serif">${price(p.price)}</div>
-        <div class="chip mono ${pre ? 'pre' : 'ok'}">${pre ? 'предзаказ' : 'в наличии · Астана'}</div>
-      </div>
-      <div class="cta">Ответьте «хочу» на эту сторис — пришлём фото поближе и все детали</div>
-    </div>
-    ${brand()}`, `
-    .ph{position:absolute;left:0;right:0;top:0;bottom:560px;background:url("${photo(p.photos[0])}") center/cover}
-    .card{position:absolute;left:56px;right:56px;bottom:260px;background:var(--white);border-radius:48px;padding:52px 64px 56px;box-shadow:0 20px 60px rgba(63,56,56,.12)}
-    .k{font-size:54px;margin-bottom:2px}
-    h1{font-size:92px;margin-bottom:18px}
-    .sz{font-size:23px;line-height:1.6;color:var(--muted);margin-bottom:26px;min-height:20px}
-    .row{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:26px}
-    .pr{font-size:86px;color:var(--cocoa)}
-    .ok{background:var(--sage);color:#25403E}.pre{background:var(--rose);color:#5a3a3b}
-    .cta{font-size:32px;line-height:1.4;color:var(--cocoa);border-top:2px solid var(--line);padding-top:24px}
-    .brand{bottom:120px}`);
+  const sizes = sizeLines(p.size).filter(s => !/^\d-спальный$/i.test(s)).slice(0, 3).join(' · ');
+  return page(`${bg(p.photos[0])}<div class="dim"></div>
+    <div class="stack" style="top:250px"><span class="lab sm rose">${p.cat === 'Покрывало' ? 'покрывало дня' : 'комплект дня'}</span></div>
+    <div class="stack" style="bottom:330px">
+      <span class="lab">${esc(cleanName(p.name))}</span>
+      <span class="lab dark">${price(p.price)}</span>
+      ${sizes ? `<div class="note" style="font-size:28px;margin-top:18px;padding:10px 22px">${esc(sizes)}</div>` : ''}
+      <div style="margin-top:22px"><span class="pill" style="background:${p.pre ? '#F2D4D2;color:#3a2a2a' : '#CFE3E1;color:#203836'}">${p.pre ? 'под заказ' : 'в наличии · Астана'}</span></div>
+      <div class="note">напишите «хочу» в ответ —<br>пришлю видео и все детали</div>
+    </div>${handle()}`);
 }
 
-// 3. Полезное
-function tip(t, n) {
-  return page(`
-    <div class="frame"></div>
-    <div class="wrap">
-      <div class="mono lab">полезное · №${n}</div>
-      <h1 class="serif">${esc(t.title)}</h1>
-      <ol>${t.points.map((x, i) => `<li><span class="serif num">${i + 1}</span><span>${esc(x)}</span></li>`).join('')}</ol>
-      <div class="script save">сохраните, чтобы не потерять</div>
+// 3. Полезное: хук плашками + 3 коротких пункта
+function tip(t, p) {
+  return page(`${bg(p.photos[0])}<div class="dim" style="background:rgba(20,16,16,.52)"></div>
+    <div class="stack" style="top:280px">${labs(t.hook)}</div>
+    <div class="stack" style="top:${330 + t.hook.length * 86 + 120}px;gap:26px">
+      ${t.points.map((x, i) => `<div class="pt"><span class="n">${i + 1}</span><span>${esc(x)}</span></div>`).join('')}
     </div>
-    ${brand('@uige.barakat · домашний текстиль')}`, `
-    .wrap{position:absolute;left:110px;right:110px;top:250px;bottom:300px;display:flex;flex-direction:column;justify-content:center}
-    .lab{font-size:30px;color:var(--sage-deep);margin-bottom:34px}
-    h1{font-size:124px;margin-bottom:80px}
-    ol{list-style:none;display:flex;flex-direction:column;gap:54px}
-    li{display:flex;gap:36px;align-items:flex-start;font-size:47px;line-height:1.4}
-    .num{flex:0 0 76px;height:76px;border-radius:50%;background:var(--white);border:2px solid var(--rose);display:flex;align-items:center;justify-content:center;font-size:48px;color:var(--rose-deep);margin-top:-4px}
-    .save{font-size:62px;margin-top:90px}`);
+    <div class="stack" style="bottom:300px"><span class="lab sm rose">сохраните, пригодится</span></div>${handle()}`, `
+    .pt{display:flex;align-items:center;gap:26px;background:rgba(255,255,255,.95);border-radius:26px;padding:26px 36px;width:880px;text-align:left;font-weight:700;font-size:44px;line-height:1.2}
+    .n{flex:0 0 70px;height:70px;border-radius:50%;background:#141414;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:38px}`);
 }
 
-// 4. Голосование 1 или 2
+// 4. 1 или 2: два фото сверху и снизу, вопрос посередине
 function duel(q, a, b) {
-  const cell = (p, n) => `
-    <div class="c"><div class="im" style="background-image:url('${photo(p.photos[0])}')"><span class="serif n">${n}</span></div>
-    <div class="nm serif">${esc(cleanName(p.name))}</div><div class="mono pp">${price(p.price)}</div></div>`;
-  return page(`
-    <div class="top"><div class="script k">выбираем вместе</div><h1 class="serif">${esc(q)}</h1></div>
-    <div class="g">${cell(a, 1)}${cell(b, 2)}</div>
-    <div class="ans">Ответьте на эту сторис цифрой <b>1</b> или <b>2</b></div>
-    ${brand()}`, `
-    .top{position:absolute;left:90px;right:90px;top:260px;text-align:center}
-    .k{font-size:60px}
-    h1{font-size:96px;margin-top:6px}
-    .g{position:absolute;left:60px;right:60px;top:590px;display:grid;grid-template-columns:1fr 1fr;gap:36px}
-    .im{height:760px;border-radius:40px;background:center/cover;position:relative;box-shadow:0 16px 44px rgba(63,56,56,.14)}
-    .n{position:absolute;left:24px;top:20px;width:96px;height:96px;border-radius:50%;background:var(--white);display:flex;align-items:center;justify-content:center;font-size:66px;color:var(--rose-deep)}
-    .nm{font-size:52px;margin-top:22px;text-align:center}
-    .pp{font-size:24px;color:var(--muted);text-align:center;margin-top:6px}
-    .ans{position:absolute;left:90px;right:90px;top:1560px;text-align:center;font-size:38px;line-height:1.4}
-    .ans b{font-family:"Cormorant Garamond",serif;font-size:60px;color:var(--rose-deep)}
-    .brand{bottom:110px}`);
+  const half = (p, n, top) => `<div class="h" style="top:${top}px;background-image:url('${photo(p.photos[0])}')">
+    <span class="num">${n}</span><span class="cap">${esc(cleanName(p.name))} · ${price(p.price)}</span></div>`;
+  return page(`${half(a, 1, 0)}${half(b, 2, 960)}
+    <div class="stack" style="top:888px">${labs([q])}</div>
+    <div class="stack" style="bottom:200px"><span class="lab sm">ответьте цифрой 1 или 2</span></div>`, `
+    .h{position:absolute;left:0;right:0;height:960px;background:center/cover no-repeat}
+    .num{position:absolute;left:60px;top:60px;width:120px;height:120px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:68px}
+    .h:first-child .num{top:230px}
+    .cap{position:absolute;right:40px;bottom:120px;background:rgba(20,20,20,.72);color:#fff;font-weight:700;font-size:32px;padding:10px 22px;border-radius:14px}
+    .h:nth-child(2) .cap{bottom:300px}`);
 }
 
-// 5. Условия
+// 5. Условия: фото + крупная плашка-оффер
 function info(it, p) {
-  return page(`
-    <div class="frame"></div>
-    <div class="wrap">
-      <div class="ph"></div>
-      <div class="script k">на заметку</div>
-      <h1 class="serif">${esc(it.title)}</h1>
-      <ul>${it.lines.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
-      <div class="ask">Остались вопросы — просто напишите нам, ответим</div>
-    </div>
-    ${brand('wa.me/77784195546 · @uige.barakat')}`, `
-    .ph{flex:1 1 auto;min-height:420px;margin-bottom:40px;border-radius:300px 300px 40px 40px;background:url("${photo(p.photos[0])}") center/cover}
-    .wrap{position:absolute;left:110px;right:110px;top:240px;bottom:290px;display:flex;flex-direction:column}
-    .k{font-size:58px}
-    h1{font-size:104px;margin:4px 0 40px}
-    ul{list-style:none;display:flex;flex-direction:column;gap:22px}
-    li{font-size:46px;line-height:1.38;padding-left:54px;position:relative}
-    li:before{content:"";position:absolute;left:0;top:.5em;width:22px;height:22px;border-radius:50%;background:var(--sage)}
-    .ask{margin-top:44px;font-size:34px;color:var(--muted)}`);
+  return page(`${bg(p.photos[0])}<div class="dim" style="background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.5))"></div>
+    <div class="stack" style="top:620px">${labs(it.lines.slice(0, -1))}<span class="lab dark" style="font-size:88px">${esc(it.lines.at(-1))}</span>
+    ${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}</div>${handle('WhatsApp +7 778 419 55 46 · @uige.barakat')}`);
 }
 
 async function main() {
@@ -183,6 +127,7 @@ async function main() {
   const rest = others.filter(p => ![a.id, b.id].includes(p.id));
   const decor = pick(rest, day + 3);
   const infoPic = pick(rest.filter(p => p.id !== decor.id), day * 5 + 7);
+  const tipPic = pick(rest.filter(p => ![decor.id, infoPic.id].includes(p.id)), day * 7 + 2);
   const cz = pick(cozyPool, day);
   const tp = pick(content.tips, day);
   const inf = pick(content.info, day);
@@ -191,11 +136,11 @@ async function main() {
   const pages = [];
   for (const [i, s] of content.slots.entries()) {
     let doc, about;
-    if (s.kind === 'cozy') { doc = cozy(cz, decor); about = 'Уют: ' + cz.title; }
+    if (s.kind === 'cozy') { doc = cozy(cz, decor); about = 'Уют: ' + cz.lines.join(' '); }
     if (s.kind === 'product') { doc = product(prod); about = 'Товар дня: ' + cleanName(prod.name); }
-    if (s.kind === 'tip') { doc = tip(tp, (day % content.tips.length) + 1); about = 'Полезное: ' + tp.title; }
+    if (s.kind === 'tip') { doc = tip(tp, tipPic); about = 'Полезное: ' + tp.hook.join(' '); }
     if (s.kind === 'duel') { const q = pick(content.questions, day); doc = duel(q, a, b); about = `1 или 2: ${cleanName(a.name)} / ${cleanName(b.name)}`; }
-    if (s.kind === 'info') { doc = info(inf, infoPic); about = 'Условия: ' + inf.title; }
+    if (s.kind === 'info') { doc = info(inf, infoPic); about = 'Условия: ' + inf.lines.join(' '); }
     pages.push(doc);
     plan.push({ n: i + 1, file: `${i + 1}.${JPEG ? 'jpg' : 'png'}`, time: s.time, kind: s.kind, about });
   }
