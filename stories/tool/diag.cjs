@@ -13,7 +13,7 @@ const paths = [
   console.log('prefix', T.slice(0, 4), 'len', T.length);
   const dbg = await fetch(`${hosts[0]}/debug_token?input_token=${encodeURIComponent(T)}&access_token=${encodeURIComponent(T)}`).then(r => r.json()).catch(e => ({ e: String(e) }));
   const d = dbg.data || dbg; delete d.app_id; console.log('DEBUG', JSON.stringify({ type: d.type, expires_at: d.expires_at, granular_scopes: d.granular_scopes, profile_id: d.profile_id, error: dbg.error }));
-  for (const id of ['40672752482323237','28892983460343125','39476451918665249','122107477647559219']) {
+  for (const id of ['2339784476774079']) {
     for (const f of ['id,username','id,name,instagram_business_account{id,username}','id,assigned_business_assets']) {
       const r = await fetch(`${hosts[0]}/${id}?fields=${f}&access_token=${encodeURIComponent(T)}`).then(r => r.text());
       console.log('TRY', id, f, r.slice(0, 300));
