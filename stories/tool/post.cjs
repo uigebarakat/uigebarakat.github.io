@@ -8,7 +8,10 @@
 const fs = require('fs');
 const path = require('path');
 
-const G = 'https://graph.instagram.com/v21.0';
+// Ключ от входа через Instagram начинается с IGAA… (graph.instagram.com),
+// ключ от входа через Facebook — с EAA… (graph.facebook.com). Поддерживаем оба.
+const FB = (process.env.IG_TOKEN || '').startsWith('EA');
+const G = FB ? 'https://graph.facebook.com/v21.0' : 'https://graph.instagram.com/v21.0';
 const TOKEN = process.env.IG_TOKEN;
 const SITE = 'https://uigebarakat.github.io/stories';
 const RAW = 'https://raw.githubusercontent.com/uigebarakat/uigebarakat.github.io/main/stories';
@@ -31,8 +34,19 @@ async function ig(method, p, params = {}) {
 }
 
 async function me() {
-  const j = await ig('GET', '/me', { fields: 'user_id,username' });
-  return { id: j.user_id || j.id, username: j.username };
+  if (!FB) {
+    const j = await ig('GET', '/me', { fields: 'user_id,username' });
+    return { id: j.user_id || j.id, username: j.username };
+  }
+  // Facebook: ищем Instagram, привязанный к странице (ключ пользователя или ключ страницы)
+  const pages = await ig('GET', '/me/accounts', { fields: 'name,instagram_business_account{id,username}' }).catch(() => null);
+  let acc = pages && (pages.data || []).map(p => p.instagram_business_account).find(Boolean);
+  if (!acc) {
+    const pg = await ig('GET', '/me', { fields: 'instagram_business_account{id,username}' }).catch(() => ({}));
+    acc = pg.instagram_business_account;
+  }
+  if (!acc) throw new Error('К этому ключу не привязан Instagram-аккаунт (нужна страница Facebook, связанная с @uige.barakat).');
+  return { id: acc.id, username: acc.username };
 }
 
 async function publicUrl(file) {
@@ -65,6 +79,7 @@ async function main() {
   console.log(`Instagram: @${user.username}`);
   if (args.includes('--check')) return;
   if (args.includes('--refresh')) {
+    if (FB) { console.log('Ключ Facebook: продление не требуется или делается вручную.'); return; }
     const j = await ig('GET', 'https://graph.instagram.com/refresh_access_token', { grant_type: 'ig_refresh_token' });
     const days = Math.round((j.expires_in || 0) / 86400);
     console.log(`Токен продлён ещё на ${days} дн.`);
