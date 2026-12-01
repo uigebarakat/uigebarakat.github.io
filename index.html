@@ -165,7 +165,7 @@ dialog::backdrop{background:rgba(63,56,56,.45)}
     <p class="pre-d" id="dPre" hidden>Предзаказ: привезём специально для вас. Оплата 100% при оформлении заказа.</p>
     <dl class="specs" id="dSpecs"></dl>
     <div class="qty"><button type="button" id="qMinus" aria-label="Меньше">−</button><span id="qVal">1</span><button type="button" id="qPlus" aria-label="Больше">+</button></div>
-    <button type="button" class="promo-btn" id="dPromo">Получить −10% на первый заказ</button>
+    <button type="button" class="promo-btn" id="dPromo">Хочу подарок к первому заказу</button>
     <a class="order" id="dOrder" target="_blank" rel="noopener">Заказать в WhatsApp</a>
     <p class="ship" id="dShip"></p>
   </div>
@@ -176,12 +176,12 @@ dialog::backdrop{background:rgba(63,56,56,.45)}
     <div class="flap"></div>
     <button class="hx" id="hiX" aria-label="Закрыть">×</button>
     <div class="letter">
-      <h2>Скидка 10% на первый заказ</h2>
-      <p>Нажмите кнопку, и скидка сама добавится к вашему заказу в WhatsApp. А от 60 000 ₸ ещё и доставка по Астане бесплатно.</p>
+      <h2>Подарок к первому заказу</h2>
+      <p>Весь декабрь кладём в первый заказ небольшой сюрприз. Нажмите кнопку, и мы увидим это в вашем сообщении в WhatsApp. А от 60 000 ₸ ещё и доставка по Астане бесплатно.</p>
     </div>
     <div class="pocket">
-      <button class="go" id="hiGo" autofocus>Получить скидку</button>
-      <small>Скидка действует на первый заказ, промокод UIGE10</small>
+      <button class="go" id="hiGo" autofocus>Хочу подарок</button>
+      <small>Только в декабре и только к первому заказу</small>
     </div>
   </div>
 </dialog>
@@ -192,8 +192,10 @@ dialog::backdrop{background:rgba(63,56,56,.45)}
 (() => {
 const items = JSON.parse(document.getElementById("data").textContent);
 const MAP = JSON.parse(document.getElementById("photomap").textContent);
-const WA = "77784195546", FREE = 60000, CODE = "UIGE10";
-let promo = false; try { promo = localStorage.getItem("ub-promo") === "1"; } catch(_) {}
+const WA = "77784195546", FREE = 60000;
+// подарок к первому заказу: до конца декабря 2026 по времени Астаны
+const GIFT = Date.now() < Date.parse("2027-01-01T00:00:00+05:00");
+let promo = false; try { promo = GIFT && localStorage.getItem("ub-gift") === "1"; } catch(_) {}
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmt = n => new Intl.NumberFormat("ru-RU").format(n) + " ₸";
@@ -205,7 +207,7 @@ const parts = s => (s || "").split("·").map(x => x.trim()).filter(Boolean);
 const ORDER = ["Постельное бельё","Покрывала","Подушки","Дивандек","Полотенца","Домашняя одежда"];
 const rank = g => { const i = ORDER.indexOf(g); return i < 0 ? 99 : i; };
 
-const line = ["−10% на первый заказ", "Бесплатная доставка по Астане от 60 000 ₸", "Оплата Kaspi", "Отправка по всему Казахстану", "Заказ в WhatsApp за минуту"];
+const line = [...(GIFT ? ["Подарок к первому заказу весь декабрь"] : []), "Бесплатная доставка по Астане от 60 000 ₸", "Оплата Kaspi", "Отправка по всему Казахстану", "Заказ в WhatsApp за минуту"];
 let ti = 0; const tick = () => { const el = $("#track"); el.style.opacity = 0; setTimeout(() => { el.textContent = line[ti++ % line.length]; el.style.opacity = 1; }, 400); };
 $("#track").textContent = line[ti++];
 setInterval(tick, 3500);
@@ -230,10 +232,10 @@ $("#chips").addEventListener("click", e => { const b = e.target.closest("[data-g
 
 let open = null, qty = 1;
 function waLink(){
-  const it = open, size = parts(it.size)[0], full = it.price * qty, sum = promo ? Math.round(full * 0.9) : full;
-  const msg = `Здравствуйте! Хочу ${it.pre ? "оформить предзаказ" : "заказать"}: ${it.name}${size ? ", " + size : ""}${qty > 1 ? ", " + qty + " шт" : ""}. Цена ${fmt(full)}.` + (promo ? ` Промокод ${CODE} на первый заказ, со скидкой 10%: ${fmt(sum)}.` : "");
-  $("#dPrice").innerHTML = promo ? `<s style="color:var(--muted);font-weight:400">${fmt(full)}</s> ${fmt(sum)} <span class="tag" style="position:static;margin-left:6px">−10%</span>` : fmt(full);
-  $("#dPromo").hidden = promo;
+  const it = open, size = parts(it.size)[0], full = it.price * qty, sum = full;
+  const msg = `Здравствуйте! Хочу ${it.pre ? "оформить предзаказ" : "заказать"}: ${it.name}${size ? ", " + size : ""}${qty > 1 ? ", " + qty + " шт" : ""}. Цена ${fmt(full)}.` + (promo ? " Это мой первый заказ, хочу декабрьский подарок." : "");
+  $("#dPrice").innerHTML = fmt(full) + (promo ? ` <span class="tag" style="position:static;margin-left:6px">+ подарок</span>` : "");
+  $("#dPromo").hidden = !GIFT || promo;
   $("#dOrder").href = `https://wa.me/${WA}?text=${encodeURIComponent(msg)}`;
   $("#qVal").textContent = qty;
   $("#dShip").textContent = sum >= FREE ? "Доставка по Астане бесплатно" : `До бесплатной доставки по Астане осталось ${fmt(FREE - sum)}`;
@@ -267,15 +269,15 @@ $("#qMinus").addEventListener("click", () => { qty = Math.max(1, qty - 1); waLin
 $("#qPlus").addEventListener("click", () => { qty = Math.min(20, qty + 1); waLink(); });
 $("#gal").addEventListener("scroll", () => { const g = $("#gal"), i = Math.round(g.scrollLeft / g.clientWidth); [...$("#dots").children].forEach((d,k) => d.classList.toggle("on", k === i)); }, {passive:true});
 
-// приветствие: при каждом новом заходе, пока скидка не получена
+// приветствие: при каждом новом заходе, пока подарок не выбран (только в декабре)
 const closeHi = () => { $("#hi").close(); try { sessionStorage.setItem("ub-hi", "1"); } catch(_) {} };
-const getPromo = () => { promo = true; try { localStorage.setItem("ub-promo", "1"); } catch(_) {} };
+const getPromo = () => { promo = true; try { localStorage.setItem("ub-gift", "1"); } catch(_) {} };
 $("#hiX").addEventListener("click", closeHi);
 $("#hiGo").addEventListener("click", () => { getPromo(); closeHi(); });
 $("#dPromo").addEventListener("click", () => { getPromo(); waLink(); });
 $("#hi").addEventListener("cancel", closeHi);
 let seen = false; try { seen = sessionStorage.getItem("ub-hi") === "1"; } catch(_) {}
-if (!seen && !promo) setTimeout(() => { if (!$("#dlg").open) $("#hi").showModal(); }, 1200);
+if (GIFT && !seen && !promo) setTimeout(() => { if (!$("#dlg").open) $("#hi").showModal(); }, 1200);
 
 drawChips(); drawGrid();
 })();
