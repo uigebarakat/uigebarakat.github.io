@@ -35,84 +35,97 @@ const price = n => n.toLocaleString('ru-RU').replace(/ /g, ' ') + ' ₸';
 const photo = id => 'file://' + path.join(CATALOG, 'photos', id + '.jpg');
 const sizeLines = s => s ? s.split(' · ') : [];
 
-// Стиль «как у живых сторис»: фото во весь экран + белые плашки текста, как в самом Instagram.
+// Дизайн «Журнал»: фото во весь экран, крупная антиква, тонкие золотые акценты, без плашек.
 const css = `
 @import url("file://${path.join(HERE, 'fonts/fonts.css')}");
 *{box-sizing:border-box;margin:0;padding:0}
-html,body{width:1080px;height:1920px;overflow:hidden;background:#222}
-body{font-family:Manrope,sans-serif;position:relative;color:#1b1b1b}
+html,body{width:1080px;height:1920px;overflow:hidden;background:#1d1613}
+body{font-family:Manrope,sans-serif;position:relative;color:#fff}
 .bg{position:absolute;inset:0;background:center/cover no-repeat}
-.dim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.18) 0%,rgba(0,0,0,0) 28%,rgba(0,0,0,0) 55%,rgba(0,0,0,.45) 100%)}
-.stack{position:absolute;left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:0;text-align:center}
-.lab{display:inline-block;background:#fff;color:#141414;font-weight:800;font-size:64px;line-height:1.08;padding:14px 30px 16px;border-radius:22px;margin-top:-6px;letter-spacing:-.01em;max-width:960px}
-.lab.dark{background:#141414;color:#fff}
-.lab.rose{background:#F2D4D2;color:#3a2a2a}
-.lab.sm{font-size:44px;font-weight:700;padding:12px 26px 14px;border-radius:18px}
-.note{display:inline-block;max-width:880px;margin-top:26px;font-weight:600;font-size:36px;line-height:1.35;color:#fff;background:rgba(18,18,18,.66);padding:16px 28px 18px;border-radius:20px}
-.handle{position:absolute;left:50%;transform:translateX(-50%);bottom:120px;white-space:nowrap;color:#fff;font-weight:700;font-size:28px;letter-spacing:.02em;background:rgba(18,18,18,.5);padding:10px 24px;border-radius:999px}
-.pill{display:inline-block;padding:12px 26px;border-radius:999px;font-weight:700;font-size:32px}
+.shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,14,12,.35) 0%,rgba(20,14,12,0) 20%,rgba(20,14,12,0) 40%,rgba(20,14,12,.85) 100%)}
+.box{position:absolute;left:90px;right:90px}
+.k{font-weight:600;font-size:30px;letter-spacing:.3em;text-transform:uppercase;opacity:.9}
+.h{font-family:"Cormorant Garamond",serif;font-weight:600;font-size:116px;line-height:1.0;letter-spacing:-.005em}
+.h span{display:block;white-space:nowrap}
+.gold{color:#E8C9A9}
+.n{font-weight:500;font-size:38px;line-height:1.45;border-left:3px solid #E8C9A9;padding-left:28px;opacity:.95}
+.s{font-weight:500;font-size:30px;line-height:1.5;opacity:.88}
+.chip{display:inline-block;border:2px solid rgba(255,255,255,.75);border-radius:999px;padding:12px 26px;font-weight:600;font-size:28px;margin-right:14px}
+.chip.g{border-color:#E8C9A9;color:#E8C9A9}
+.handle{position:absolute;left:90px;bottom:130px;font-weight:600;font-size:28px;letter-spacing:.25em;opacity:.85}
 `;
+// подгоняем размер заголовка, чтобы строки не вылезали за край
+const fit = `<script>document.fonts.ready.then(()=>{document.querySelectorAll('.h').forEach(h=>{let s=parseFloat(getComputedStyle(h).fontSize);while([...h.querySelectorAll('span')].some(x=>x.scrollWidth>h.clientWidth)&&s>56){s-=4;h.style.fontSize=s+'px'}});document.body.dataset.ready=1})</script>`;
 function page(body, extra = '') {
-  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><style>${css}${extra}</style></head><body>${body}</body></html>`;
+  return `<!doctype html><html lang="ru"><head><meta charset="utf-8"><style>${css}${extra}</style></head><body>${body}${fit}</body></html>`;
 }
-const labs = (lines, cls = '') => lines.map(l => `<span class="lab ${cls}">${esc(l)}</span>`).join('');
+const H = (lines, cls = '') => `<div class="h ${cls}">${lines.map(l => `<span>${esc(l)}</span>`).join('')}</div>`;
 const bg = id => `<div class="bg" style="background-image:url('${photo(id)}')"></div>`;
-const handle = (t = '@uige.barakat') => `<div class="handle">${esc(t)}</div>`;
-
-// 1. Уют / хук: фото + фраза плашками сверху
-function cozy(item, p) {
-  return page(`${bg(p.photos[1] || p.photos[0])}<div class="dim"></div>
-    <div class="stack" style="top:300px">${labs(item.lines)}
-    ${item.note ? `<div class="note">${esc(item.note)}</div>` : ''}</div>${handle()}`);
-}
-
-// 2. Товар дня: фото во весь экран, снизу название, цена, наличие, призыв
+const handle = (t = '@UIGE.BARAKAT') => `<div class="handle">${esc(t)}</div>`;
 let GIFT_BADGE = null;
-function product(p) {
-  const sizes = sizeLines(p.size).filter(s => !/^\d-спальный$/i.test(s)).slice(0, 3).join(' · ');
-  return page(`${bg(p.photos[0])}<div class="dim"></div>
-    <div class="stack" style="top:250px"><span class="lab sm rose">${p.cat === 'Покрывало' ? 'покрывало дня' : 'комплект дня'}</span></div>
-    <div class="stack" style="bottom:330px">
-      <span class="lab">${esc(cleanName(p.name))}</span>
-      <span class="lab dark">${price(p.price)}</span>
-      ${sizes ? `<div class="note" style="font-size:28px;margin-top:18px;padding:10px 22px">${esc(sizes)}</div>` : ''}
-      ${GIFT_BADGE ? `<div style="margin-top:22px"><span class="pill" style="background:#fff;color:#141414">${esc(GIFT_BADGE)}</span></div>` : ''}
-      <div style="margin-top:14px"><span class="pill" style="background:${p.pre ? '#F2D4D2;color:#3a2a2a' : '#CFE3E1;color:#203836'}">${p.pre ? 'под заказ' : 'в наличии · Астана'}</span></div>
-      <div class="note">напишите «хочу» в ответ —<br>пришлю видео и все детали</div>
+
+// 1. Уют
+function cozy(item, p) {
+  return page(`${bg(p.photos[1] || p.photos[0])}<div class="shade"></div>
+    <div class="box" style="bottom:300px">
+      <div class="k" style="margin-bottom:30px">Uige Barakat · уют</div>
+      ${H(item.lines)}
+      ${item.note ? `<div class="n" style="margin-top:34px">${esc(item.note)}</div>` : ''}
     </div>${handle()}`);
 }
 
-// 3. Полезное: хук плашками + 3 коротких пункта
+// 2. Товар дня
+function product(p) {
+  const sizes = sizeLines(p.size).filter(s => !/^\d-спальный$/i.test(s)).slice(0, 3).join(' · ');
+  const name = cleanName(p.name).replace(/^Комплект\s+/i, '');
+  return page(`${bg(p.photos[0])}<div class="shade"></div>
+    <div class="box" style="top:220px"><div class="k">${p.cat === 'Покрывало' ? 'Покрывало дня' : 'Комплект дня'}</div></div>
+    <div class="box" style="bottom:290px">
+      ${H([name])}
+      <div class="h gold" style="font-size:88px;margin:14px 0 24px">${price(p.price)}</div>
+      ${sizes ? `<div class="s">${esc(sizes)}</div>` : ''}
+      <div style="margin-top:28px">${GIFT_BADGE ? `<span class="chip g">${esc(GIFT_BADGE)}</span>` : ''}<span class="chip">${p.pre ? 'под заказ' : 'в наличии'}</span></div>
+      <div class="s" style="margin-top:32px">Напишите «хочу» в ответ — пришлю видео и детали</div>
+    </div>${handle()}`);
+}
+
+// 3. Полезное
 function tip(t, p) {
-  return page(`${bg(p.photos[0])}<div class="dim" style="background:rgba(20,16,16,.52)"></div>
-    <div class="stack" style="top:280px">${labs(t.hook)}</div>
-    <div class="stack" style="top:${330 + t.hook.length * 86 + 120}px;gap:26px">
-      ${t.points.map((x, i) => `<div class="pt"><span class="n">${i + 1}</span><span>${esc(x)}</span></div>`).join('')}
+  return page(`${bg(p.photos[0])}<div class="shade" style="background:rgba(20,14,12,.66)"></div>
+    <div class="box" style="top:300px">
+      <div class="k" style="margin-bottom:34px">Полезное</div>
+      ${H(t.hook)}
+      <div style="margin-top:70px">${t.points.map((x, i) => `<div class="pt"><span class="num">${i + 1}</span><span>${esc(x)}</span></div>`).join('')}</div>
     </div>
-    <div class="stack" style="bottom:300px"><span class="lab sm rose">сохраните, пригодится</span></div>${handle()}`, `
-    .pt{display:flex;align-items:center;gap:26px;background:rgba(255,255,255,.95);border-radius:26px;padding:26px 36px;width:880px;text-align:left;font-weight:700;font-size:44px;line-height:1.2}
-    .n{flex:0 0 70px;height:70px;border-radius:50%;background:#141414;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:38px}`);
+    <div class="box" style="bottom:200px"><div class="k" style="color:#E8C9A9;letter-spacing:.2em">Сохраните, пригодится</div></div>`, `
+    .pt{display:flex;align-items:baseline;gap:30px;padding:26px 0;border-top:1px solid rgba(232,201,169,.45);font-weight:500;font-size:44px;line-height:1.3}
+    .pt:last-child{border-bottom:1px solid rgba(232,201,169,.45)}
+    .num{font-family:"Cormorant Garamond",serif;font-weight:600;font-size:64px;color:#E8C9A9;min-width:46px}`);
 }
 
-// 4. 1 или 2: два фото сверху и снизу, вопрос посередине
+// 4. 1 или 2
 function duel(q, a, b) {
-  const half = (p, n, top) => `<div class="h" style="top:${top}px;background-image:url('${photo(p.photos[0])}')">
-    <span class="num">${n}</span><span class="cap">${esc(cleanName(p.name))} · ${price(p.price)}</span></div>`;
-  return page(`${half(a, 1, 0)}${half(b, 2, 960)}
-    <div class="stack" style="top:888px">${labs([q])}</div>
-    <div class="stack" style="bottom:200px"><span class="lab sm">ответьте цифрой 1 или 2</span></div>`, `
-    .h{position:absolute;left:0;right:0;height:960px;background:center/cover no-repeat}
-    .num{position:absolute;left:60px;top:60px;width:120px;height:120px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:68px}
-    .h:first-child .num{top:230px}
-    .cap{position:absolute;right:40px;bottom:120px;background:rgba(20,20,20,.72);color:#fff;font-weight:700;font-size:32px;padding:10px 22px;border-radius:14px}
-    .h:nth-child(2) .cap{bottom:300px}`);
+  const half = (p, n, top) => `<div class="hf" style="top:${top}px;background-image:url('${photo(p.photos[0])}')"></div>
+    <div class="cap" style="top:${top + (n === 1 ? 210 : 470)}px"><span class="num">${n}</span><span class="nm">${esc(cleanName(p.name))}<br><b>${price(p.price)}</b></span></div>`;
+  return page(`${half(a, 1, 0)}${half(b, 2, 1150)}
+    <div class="band"><div class="k" style="margin-bottom:18px">Выбираем вместе</div>${H([q])}<div class="k" style="margin-top:22px;color:#E8C9A9;letter-spacing:.2em">Ответьте цифрой 1 или 2</div></div>`, `
+    .hf{position:absolute;left:0;right:0;height:770px;background:center/cover no-repeat}
+    .band{position:absolute;left:0;right:0;top:770px;height:380px;z-index:2;background:#1d1613;display:flex;flex-direction:column;justify-content:center;padding:0 90px}
+    .band .h{font-size:92px}
+    .cap{position:absolute;left:60px;display:flex;align-items:center;gap:22px;background:rgba(29,22,19,.72);padding:10px 34px 10px 24px;border-radius:24px}
+    .cap .num{font-family:"Cormorant Garamond",serif;font-weight:600;font-size:120px;line-height:1;color:#E8C9A9}
+    .cap .nm{font-weight:600;font-size:32px;line-height:1.35}
+    .cap b{color:#E8C9A9}`);
 }
 
-// 5. Условия: фото + крупная плашка-оффер
+// 5. Условия
 function info(it, p) {
-  return page(`${bg(p.photos[0])}<div class="dim" style="background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.5))"></div>
-    <div class="stack" style="top:620px">${labs(it.lines.slice(0, -1))}<span class="lab dark" style="font-size:88px">${esc(it.lines.at(-1))}</span>
-    ${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}</div>${handle('WhatsApp +7 778 419 55 46 · @uige.barakat')}`);
+  return page(`${bg(p.photos[0])}<div class="shade"></div>
+    <div class="box" style="bottom:300px">
+      <div class="k" style="margin-bottom:30px">На заметку</div>
+      ${H(it.lines.slice(0, -1))}${H([it.lines.at(-1)], 'gold')}
+      ${it.note ? `<div class="n" style="margin-top:34px">${esc(it.note)}</div>` : ''}
+    </div>${handle('WHATSAPP +7 778 419 55 46')}`);
 }
 
 async function main() {
@@ -158,7 +171,7 @@ async function main() {
     const f = path.join(out, `_${i + 1}.html`);
     fs.writeFileSync(f, doc);
     await pg.goto('file://' + f);
-    await pg.evaluate(() => document.fonts.ready);
+    await pg.waitForFunction(() => document.body.dataset.ready === '1', null, { timeout: 15000 }).catch(() => {});
     await pg.waitForTimeout(150);
     await pg.screenshot(JPEG ? { path: path.join(out, `${i + 1}.jpg`), type: 'jpeg', quality: 90 } : { path: path.join(out, `${i + 1}.png`) });
     fs.unlinkSync(f);
