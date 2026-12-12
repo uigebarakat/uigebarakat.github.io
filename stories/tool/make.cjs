@@ -138,7 +138,13 @@ async function main() {
   // Для «1 или 2» берём два непохожих товара (разные первые слова в названии)
   const root = p => cleanName(p.name).replace(/^Комплект\s+/i, '').split(/\s+/)[0].toLowerCase();
   const a = pick(others, day * 2 + 1);
-  const b = pick(others.filter(p => p.id !== a.id && root(p) !== root(a) && p.cat === a.cat), day * 3 + 2);
+  // Если пары той же категории нет (например, осталось одно покрывало), берём любой другой товар
+  const bPool = [
+    others.filter(p => p.id !== a.id && root(p) !== root(a) && p.cat === a.cat),
+    others.filter(p => p.id !== a.id && root(p) !== root(a)),
+    others.filter(p => p.id !== a.id),
+  ].find(l => l.length);
+  const b = pick(bPool, day * 3 + 2);
   const rest = others.filter(p => ![a.id, b.id].includes(p.id));
   const decor = pick(rest, day + 3);
   const infoPic = pick(rest.filter(p => p.id !== decor.id), day * 5 + 7);
