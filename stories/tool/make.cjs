@@ -97,11 +97,12 @@ function product(p) {
 function turkmen(f) {
   return page(`<div class="bg" style="background-image:url('${turkUrl(f)}');background-position:56% center"></div><div class="shade"></div>
     <div class="box" style="top:220px"><div class="k">Новинка · узор № ${turkNo(f)}</div></div>
-    <div class="box" style="bottom:290px">
+    <div class="box" style="bottom:240px">
       ${H(['Туркменские', 'комплекты'])}
       <div class="n" style="margin-top:30px">Яркие, как будто лето задержалось в спальне. Всего ${TURK.length} узоров — покажу каждый.</div>
-      <div style="margin-top:28px">${GIFT_BADGE ? `<span class="chip g">${esc(GIFT_BADGE)}</span>` : ''}</div>
-      <div class="s" style="margin-top:28px">Напишите «№ ${turkNo(f)}» в ответ — пришлю цену, размеры и видео</div>
+      <div style="margin-top:26px">${(content.turkmen_sizes || []).map(x => `<div class="s" style="margin-top:12px;font-size:27px;line-height:1.4"><b style="color:#E8C9A9">${esc(x.title)}</b><br>${x.items.map(i => esc(i).replace(/ /g, '&nbsp;')).join(' · ')}</div>`).join('')}</div>
+      <div style="margin-top:24px">${GIFT_BADGE ? `<span class="chip g">${esc(GIFT_BADGE)}</span>` : ''}</div>
+      <div class="s" style="margin-top:24px">Напишите «№ ${turkNo(f)}» в ответ — пришлю цену и видео</div>
     </div>${handle()}`);
 }
 
