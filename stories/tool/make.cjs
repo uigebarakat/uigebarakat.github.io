@@ -34,6 +34,10 @@ const cleanName = n => n.replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu, '').trim();
 const price = n => n.toLocaleString('ru-RU').replace(/ /g, ' ') + ' ₸';
 const photo = id => 'file://' + path.join(CATALOG, 'photos', id + '.jpg');
 const sizeLines = s => s ? s.split(' · ') : [];
+// Туркменские комплекты: только фото (цены и размеры пока не заведены) — stories/tool/turkmen/t01.jpg …
+const TURK = fs.existsSync(path.join(HERE, 'turkmen')) ? fs.readdirSync(path.join(HERE, 'turkmen')).filter(f => /\.jpg$/i.test(f)).sort() : [];
+const turkUrl = f => 'file://' + path.join(HERE, 'turkmen', f);
+const turkNo = f => parseInt(f.replace(/\D/g, ''), 10);
 
 // Дизайн «Журнал»: фото во весь экран, крупная антиква, тонкие золотые акценты, без плашек.
 const css = `
@@ -89,6 +93,18 @@ function product(p) {
     </div>${handle()}`);
 }
 
+// 2б. Туркменский комплект (через день вместо «Товара дня»)
+function turkmen(f) {
+  return page(`<div class="bg" style="background-image:url('${turkUrl(f)}');background-position:56% center"></div><div class="shade"></div>
+    <div class="box" style="top:220px"><div class="k">Новинка · узор № ${turkNo(f)}</div></div>
+    <div class="box" style="bottom:290px">
+      ${H(['Туркменские', 'комплекты'])}
+      <div class="n" style="margin-top:30px">Яркие, как будто лето задержалось в спальне. Всего ${TURK.length} узоров — покажу каждый.</div>
+      <div style="margin-top:28px">${GIFT_BADGE ? `<span class="chip g">${esc(GIFT_BADGE)}</span>` : ''}</div>
+      <div class="s" style="margin-top:28px">Напишите «№ ${turkNo(f)}» в ответ — пришлю цену, размеры и видео</div>
+    </div>${handle()}`);
+}
+
 // 3. Полезное
 function tip(t, p) {
   return page(`${bg(p.photos[0])}<div class="shade" style="background:rgba(20,14,12,.66)"></div>
@@ -105,7 +121,10 @@ function tip(t, p) {
 
 // 4. 1 или 2
 function duel(q, a, b) {
-  const half = (p, n, top) => `<div class="hf" style="top:${top}px;background-image:url('${photo(p.photos[0])}')"></div>
+  const half = (p, n, top) => p.turk
+    ? `<div class="hf" style="top:${top}px;background-image:url('${turkUrl(p.turk)}');background-position:center 60%"></div>
+    <div class="cap" style="top:${top + (n === 1 ? 210 : 470)}px"><span class="num">${n}</span><span class="nm">Туркменский комплект<br><b>узор № ${turkNo(p.turk)}</b></span></div>`
+    : `<div class="hf" style="top:${top}px;background-image:url('${photo(p.photos[0])}')"></div>
     <div class="cap" style="top:${top + (n === 1 ? 210 : 470)}px"><span class="num">${n}</span><span class="nm">${esc(cleanName(p.name))}<br><b>${price(p.price)}</b></span></div>`;
   return page(`${half(a, 1, 0)}${half(b, 2, 1150)}
     <div class="band"><div class="k" style="margin-bottom:18px">Выбираем вместе</div>${H([q])}<div class="k" style="margin-top:22px;color:#E8C9A9;letter-spacing:.2em">Ответьте цифрой 1 или 2</div></div>`, `
@@ -158,14 +177,28 @@ async function main() {
   const inf = promoPool.length && day % 2 === 0 ? pick(promoPool, day / 2) : pick(restPool.length ? restPool : infoPool, Math.floor(day / 2));
   GIFT_BADGE = content.gift_badge && content.gift_badge.season.includes(month) ? content.gift_badge.text : null;
 
+  // Туркменские: нечётные дни — в 12:00, чётные — в «1 или 2»; узоры идут по кругу
+  const turkDay = TURK.length && day % 2 === 1;
+  const turkDuel = TURK.length > 1 && day % 2 === 0;
+  const tf = TURK.length ? pick(TURK, Math.floor(day / 2)) : null;
+  const ta = TURK.length > 1 ? pick(TURK, day + 5) : null;
+  const tb = TURK.length > 1 ? pick(TURK.filter(f => f !== ta), day * 3 + 1) : null;
+
   const plan = [];
   const pages = [];
   for (const [i, s] of content.slots.entries()) {
     let doc, about;
     if (s.kind === 'cozy') { doc = cozy(cz, decor); about = 'Уют: ' + cz.lines.join(' '); }
-    if (s.kind === 'product') { doc = product(prod); about = 'Товар дня: ' + cleanName(prod.name); }
+    if (s.kind === 'product') {
+      if (turkDay) { doc = turkmen(tf); about = 'Новинка: туркменский комплект, узор № ' + turkNo(tf); }
+      else { doc = product(prod); about = 'Товар дня: ' + cleanName(prod.name); }
+    }
     if (s.kind === 'tip') { doc = tip(tp, tipPic); about = 'Полезное: ' + tp.hook.join(' '); }
-    if (s.kind === 'duel') { const q = pick(content.questions, day); doc = duel(q, a, b); about = `1 или 2: ${cleanName(a.name)} / ${cleanName(b.name)}`; }
+    if (s.kind === 'duel') {
+      const q = pick(content.questions, day);
+      if (turkDuel) { doc = duel(q, { turk: ta }, { turk: tb }); about = `1 или 2: туркменские узоры № ${turkNo(ta)} / № ${turkNo(tb)}`; }
+      else { doc = duel(q, a, b); about = `1 или 2: ${cleanName(a.name)} / ${cleanName(b.name)}`; }
+    }
     if (s.kind === 'info') { doc = info(inf, infoPic); about = 'Условия: ' + inf.lines.join(' '); }
     pages.push(doc);
     plan.push({ n: i + 1, file: `${i + 1}.${JPEG ? 'jpg' : 'png'}`, time: s.time, kind: s.kind, about });
